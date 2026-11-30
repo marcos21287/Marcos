@@ -132,6 +132,29 @@ export default function Oportunidades() {
           {data.alarm.caution ? " con el mercado en alerta" : ""}. No operar también es una decisión.
         </p>
       )}
+      {data && data.nearMisses.length > 0 && (
+        <section className="card pad">
+          <h2>Se quedaron cerca</h2>
+          <p className="muted">Tienen señal pero no llegan al {Math.round(data.minScore * 100)} %. No son oportunidades; se muestran para que veas por qué no entran.</p>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Valor</th><th>Señal</th><th>Nota</th><th>Qué nota cuenta</th></tr>
+              </thead>
+              <tbody>
+                {data.nearMisses.map((n) => (
+                  <tr key={n.symbol}>
+                    <th scope="row"><Link href={`/accion/${encodeURIComponent(n.symbol)}`}>{n.symbol.replace(".MC", "")}</Link> <span className="muted small">{n.name}</span></th>
+                    <td>{n.signal}</td>
+                    <td>{Math.round(n.score * 100)} %</td>
+                    <td>{n.basis === "empresa" ? "Solo la empresa" : "Empresa y entorno"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
       {data && data.failed > 0 && <p className="muted small">No se pudieron analizar {data.failed} valores.</p>}
 
       <div className="stack">

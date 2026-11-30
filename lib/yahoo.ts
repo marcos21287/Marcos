@@ -452,6 +452,8 @@ export interface Scan {
   minScore: number;
   /** Valores que no llegan a la nota mínima. */
   belowScore: number;
+  /** Los que más cerca se quedaron de la nota mínima. */
+  nearMisses: { symbol: string; name: string; signal: Signal["kind"]; score: number; basis: "empresa" | "total" }[];
   /** Señales en pausa por el mercado: rupturas con la alarma activa y tendencias con bolsa bajista. */
   pausedByMarket: number;
   /** Señales descartadas por una caída fuerte en los últimos días (equivale a un stop reciente). */
@@ -705,11 +707,16 @@ export function getOpportunities(): Promise<Scan> {
     const scoredOk = out.filter((o) => o.scored >= 8);
     const passing = scoredOk.filter((o) => qualifyingScore(o) >= MIN_SCORE);
     const belowScore = scoredOk.length - passing.length;
+    const nearMisses = scoredOk
+      .filter((o) => qualifyingScore(o) < MIN_SCORE)
+      .sort((x, y) => qualifyingScore(y) - qualifyingScore(x))
+      .slice(0, 5)
+      .map((o) => ({ symbol: o.symbol, name: o.name, signal: o.signal.kind, score: qualifyingScore(o), basis: o.signal.kind === "Sobreventa" ? ("empresa" as const) : ("total" as const) }));
     const ranked = passing
       .sort((x, y) => qualifyingScore(y) - qualifyingScore(x) || y.totalScored - x.totalScored)
       .filter(limitPerSector(MAX_PER_SECTOR))
       .slice(0, TOP);
-    return { items: ranked, alarm, minScore: MIN_SCORE, belowScore, pausedByMarket, recentDrop, stats, regime: regime.now === null ? null : regime.now ? "alcista" : "bajista", excluded, excludedBy, illiquid, analyzed: out.length + excluded, scanned, candidates: candidates.length, withSignal: signals.length + pausedByMarket + recentDrop, failed, at: Date.now() };
+    return { items: ranked, alarm, minScore: MIN_SCORE, belowScore, nearMisses, pausedByMarket, recentDrop, stats, regime: regime.now === null ? null : regime.now ? "alcista" : "bajista", excluded, excludedBy, illiquid, analyzed: out.length + excluded, scanned, candidates: candidates.length, withSignal: signals.length + pausedByMarket + recentDrop, failed, at: Date.now() };
   });
 }
 
