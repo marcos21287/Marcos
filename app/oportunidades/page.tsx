@@ -50,7 +50,7 @@ export default function Oportunidades() {
           <h1>Las mejores oportunidades</h1>
           <p className="muted">
             {data
-              ? `Vigía ha revisado sola ${data.scanned} valores de España, Europa y EE. UU.: ${data.withSignal} cumplen hoy una señal y ${data.items.length === 1 ? "esta es la única que pasa todos los filtros" : data.items.length ? `estas son las ${data.items.length} con mejor nota` : "ninguna llega a la nota mínima"}, sumando la empresa y su entorno (macro global, país y sector). Solo entran las que cumplen al menos el ${Math.round(data.minScore * 100)} % de los controles, como mucho 10.`
+              ? `Vigía ha revisado sola ${data.scanned} valores de España, Europa y EE. UU.: ${data.withSignal} cumplen hoy una señal y ${data.items.length === 1 ? "esta es la única que pasa todos los filtros" : data.items.length ? `estas son las ${data.items.length} con mejor nota` : "ninguna llega a la nota mínima"}, sumando la empresa y su entorno (macro global, país y sector). Solo entran las que cumplen al menos el ${Math.round(data.minScore * 100)} % de los controles (en las sobreventas, los de la empresa, porque su entorno malo es justo lo que buscan), como mucho 10.`
               : "Vigía revisa sola cientos de valores de España, Europa y EE. UU. y muestra los que hoy cumplen una señal."}
           </p>
         </div>
@@ -176,6 +176,7 @@ export default function Oportunidades() {
               </div>
               <dl className="stats">
                 <div><dt>Nota total</dt><dd>{o.totalPassed} de {o.totalScored}</dd></div>
+                {o.signal.kind === "Sobreventa" && <div><dt>Nota que cuenta</dt><dd>Empresa: {Math.round((o.passed / (o.scored || 1)) * 100)} %</dd></div>}
                 <div><dt>Empresa</dt><dd>{o.passed} de {o.scored}</dd></div>
                 <div><dt>Entorno</dt><dd>{o.envPassed} de {o.envScored}</dd></div>
                                 <div><dt>Precio ahora</dt><dd>{money(live.get(o.symbol)?.price ?? o.entry, o.currency)} <Change pct={live.get(o.symbol)?.changePct ?? null} /></dd></div>

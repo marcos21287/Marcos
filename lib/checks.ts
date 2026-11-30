@@ -309,3 +309,12 @@ export function runContextChecks(i: ContextInput): ContextResult {
   const all = groups.flatMap((g) => g.items);
   return { groups, passed: all.filter((c) => c.status === "ok").length, scored: all.filter((c) => c.status !== "na").length };
 }
+
+/**
+ * Nota con la que se exige el mínimo y se ordena la lista. En las sobreventas cuenta solo la empresa: su
+ * entorno (bolsa a la baja, volatilidad alta) es justo la situación que buscan, y no debe restarles. En el
+ * resto, la nota total con el entorno incluido.
+ */
+export function qualifyingScore(o: { signal: { kind: string }; passed: number; scored: number; totalPassed: number; totalScored: number }): number {
+  return o.signal.kind === "Sobreventa" ? o.passed / (o.scored || 1) : o.totalPassed / (o.totalScored || 1);
+}

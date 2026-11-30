@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { sma, rsi, detectSignal, technicals, backtest, summarize, summarizeByRegime } from "../lib/indicators.ts";
-import { runChecks, runContextChecks, cagr, yearsWithoutCut, positionSize, tradeFees, afterTax } from "../lib/checks.ts";
+import { runChecks, runContextChecks, cagr, yearsWithoutCut, positionSize, tradeFees, afterTax, qualifyingScore } from "../lib/checks.ts";
 
 test("sma y rsi", () => {
   assert.equal(sma([1, 2, 3, 4], 2), 3.5);
@@ -142,4 +142,10 @@ test("protecciones: alarma de mercado y caída reciente", async () => {
   assert.ok(recentDropAtr(steady)! < 2);
   const crash = [...steady, bar(98), bar(96), bar(94)];
   assert.ok(recentDropAtr(crash)! >= 2);
+});
+
+test("nota que cuenta: en sobreventas solo la empresa", () => {
+  const base = { passed: 16, scored: 20, totalPassed: 20, totalScored: 31 };
+  assert.equal(qualifyingScore({ ...base, signal: { kind: "Sobreventa" } }), 0.8);
+  assert.ok(Math.abs(qualifyingScore({ ...base, signal: { kind: "Tendencia" } }) - 20 / 31) < 1e-9);
 });

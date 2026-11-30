@@ -1,6 +1,6 @@
 // Acceso a Yahoo Finance (gratuito, sin clave, datos con retraso) con caché en memoria.
 import YahooFinance from "yahoo-finance2";
-import { cagr, runChecks, runContextChecks, yearsWithoutCut, type CheckResult, type ContextResult, type MarketStat } from "./checks";
+import { cagr, qualifyingScore, runChecks, runContextChecks, yearsWithoutCut, type CheckResult, type ContextResult, type MarketStat } from "./checks";
 import { COUNTRIES, SECTORS, WB_INDICATORS } from "./context";
 import { backtest, detectSignal, evaluate, marketAlarm, recentDropAtr, sma, type Outcome, summarizeByRegime, technicals, STOP_ATR, TARGET_ATR, type Bar, type RegimeStats, type Signal, type Technicals, type Trade } from "./indicators";
 import { BASE_UNIVERSE, SCREENERS } from "./universe";
@@ -703,10 +703,10 @@ export function getOpportunities(): Promise<Scan> {
     });
     // Solo cuentan los valores con datos suficientes; se ordenan por la nota total y se dejan los 10 mejores.
     const scoredOk = out.filter((o) => o.scored >= 8);
-    const passing = scoredOk.filter((o) => o.totalPassed / o.totalScored >= MIN_SCORE);
+    const passing = scoredOk.filter((o) => qualifyingScore(o) >= MIN_SCORE);
     const belowScore = scoredOk.length - passing.length;
     const ranked = passing
-      .sort((x, y) => y.totalPassed / y.totalScored - x.totalPassed / x.totalScored || y.totalScored - x.totalScored)
+      .sort((x, y) => qualifyingScore(y) - qualifyingScore(x) || y.totalScored - x.totalScored)
       .filter(limitPerSector(MAX_PER_SECTOR))
       .slice(0, TOP);
     return { items: ranked, alarm, minScore: MIN_SCORE, belowScore, pausedByMarket, recentDrop, stats, regime: regime.now === null ? null : regime.now ? "alcista" : "bajista", excluded, excludedBy, illiquid, analyzed: out.length + excluded, scanned, candidates: candidates.length, withSignal: signals.length + pausedByMarket + recentDrop, failed, at: Date.now() };
