@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { sma, rsi, detectSignal, technicals, backtest, summarize, summarizeByRegime } from "../lib/indicators.ts";
-import { runChecks, runContextChecks, cagr, yearsWithoutCut, positionSize, tradeFees, afterTax, qualifyingScore } from "../lib/checks.ts";
+import { runChecks, runContextChecks, cagr, yearsWithoutCut, positionSize, tradeFees, afterTax, qualifyingScore, purchaseTaxPct, DEGIRO } from "../lib/checks.ts";
 
 test("sma y rsi", () => {
   assert.equal(sma([1, 2, 3, 4], 2), 3.5);
@@ -148,4 +148,14 @@ test("nota que cuenta: en sobreventas solo la empresa", () => {
   const base = { passed: 16, scored: 20, totalPassed: 20, totalScored: 31 };
   assert.equal(qualifyingScore({ ...base, signal: { kind: "Sobreventa" } }), 0.8);
   assert.ok(Math.abs(qualifyingScore({ ...base, signal: { kind: "Tendencia" } }) - 20 / 31) < 1e-9);
+});
+
+test("costes de DEGIRO e impuesto a la compra", () => {
+  const c = { ...DEGIRO, taxPct: 19 };
+  // Acción española de 400 €: 2 órdenes de 2 € + 0,2 % de impuesto a la compra.
+  assert.ok(Math.abs(tradeFees(400, false, c, purchaseTaxPct("SAN.MC")) - 4.8) < 1e-9);
+  // Acción de EE. UU. de 300 €: 4 € + 2 cambios de divisa al 0,25 %.
+  assert.ok(Math.abs(tradeFees(300, true, c, purchaseTaxPct("AAPL")) - 5.5) < 1e-9);
+  assert.equal(purchaseTaxPct("SHEL.L"), 0.5);
+  assert.equal(purchaseTaxPct("SAP.DE"), 0);
 });

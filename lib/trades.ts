@@ -1,5 +1,5 @@
 // Cálculos del diario de operaciones simuladas. Todos los importes se devuelven en euros.
-import { tradeFees, type Costs } from "./checks";
+import { purchaseTaxPct, tradeFees, type Costs } from "./checks";
 import type { PaperTrade, State } from "./store";
 
 /** Máximo de riesgo abierto a la vez, en % del capital. */
@@ -25,7 +25,7 @@ export const riskEur = (t: PaperTrade) => (t.shares * (t.entry - t.stop)) / t.ra
 /** Resultado de una operación a un precio de salida: bruto, costes y neto (antes de impuestos). */
 export function tradeResult(t: PaperTrade, exit: number, costs: Costs) {
   const gross = (t.shares * (exit - t.entry)) / t.rate;
-  const fees = tradeFees(costEur(t), t.currency !== "EUR", costs);
+  const fees = tradeFees(costEur(t), t.currency !== "EUR", costs, purchaseTaxPct(t.symbol));
   return { gross, fees, net: gross - fees };
 }
 

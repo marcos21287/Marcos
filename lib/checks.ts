@@ -214,10 +214,26 @@ export interface Costs {
   taxPct: number;
 }
 
-/** Costes de ida y vuelta de una operación: dos comisiones y, si no cotiza en euros, dos cambios de divisa. */
-export function tradeFees(costEur: number, foreign: boolean, c: Costs): number {
-  return 2 * c.commission + (foreign ? (2 * costEur * c.fxPct) / 100 : 0);
+/**
+ * Impuesto sobre la compra de acciones según la bolsa (no lo cobra el bróker, sino el país): España 0,2 %
+ * y Francia 0,4 % en empresas de más de 1.000 millones, Italia 0,1 %, Reino Unido 0,5 % (stamp duty).
+ * Aproximación: se aplica a todo valor de esa bolsa.
+ */
+export function purchaseTaxPct(symbol: string): number {
+  const suffix = symbol.includes(".") ? symbol.slice(symbol.lastIndexOf(".")) : "";
+  return ({ ".MC": 0.2, ".PA": 0.4, ".MI": 0.1, ".L": 0.5 } as Record<string, number>)[suffix] ?? 0;
 }
+
+/**
+ * Costes de ida y vuelta de una operación: dos comisiones, dos cambios de divisa si no cotiza en euros
+ * y el impuesto a la compra de su bolsa, si lo tiene.
+ */
+export function tradeFees(costEur: number, foreign: boolean, c: Costs, buyTaxPct = 0): number {
+  return 2 * c.commission + (foreign ? (2 * costEur * c.fxPct) / 100 : 0) + (costEur * buyTaxPct) / 100;
+}
+
+/** Tarifas de DEGIRO en España (diciembre de 2026): 1 € de comisión + 1 € de tramitación por orden, AutoFX 0,25 %. */
+export const DEGIRO = { commission: 2, fxPct: 0.25 } as const;
 
 /** Aplica el impuesto solo a las ganancias. */
 export function afterTax(amount: number, taxPct: number): number {

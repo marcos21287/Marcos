@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { afterTax, positionSize, tradeFees } from "@/lib/checks";
+import { afterTax, DEGIRO, positionSize, purchaseTaxPct, tradeFees } from "@/lib/checks";
 import { money, parseNonNegative, parseNumber, plain, signedMoney, signedPct, timeAgo } from "@/lib/format";
 import { newId, useStore, type State } from "@/lib/store";
 import { costsOf, fxRate, fxSymbol, MAX_OPEN_RISK_PCT, summary } from "@/lib/trades";
@@ -18,6 +18,11 @@ function weeks(days: number | null): string {
 }
 
 const KINDS = ["Ruptura", "Tendencia", "Sobreventa"] as const;
+
+/** Ganancia media esperada después de costes (antes de impuestos), en euros. */
+function expectedNetOf(expectedPct: number | null, costEur: number, fees: number): number | null {
+  return expectedPct === null ? null : (costEur * expectedPct) / 100 - fees;
+}
 
 export default function Oportunidades() {
   const [state, update] = useStore();
@@ -92,9 +97,19 @@ export default function Oportunidades() {
           <label htmlFor="tax">Impuestos (%)</label>
           <input id="tax" inputMode="decimal" value={costText.taxPct ?? String(state.taxPct)} onChange={(e) => setCost("taxPct", e.target.value)} />
         </div>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            setCostText({});
+            update((s) => ({ ...s, commission: DEGIRO.commission, fxPct: DEGIRO.fxPct }));
+          }}
+        >
+          Usar tarifas de DEGIRO
+        </button>
         <p className="muted plan-note">
-          Cuanto más rápido quieras crecer, más riesgo por operación asumes. Las ganancias de cada tarjeta ya descuentan estos costes; cámbialos
-          por los de tu bróker cuando lo tengas.
+          Cuanto más rápido quieras crecer, más riesgo por operación asumes. Las ganancias de cada tarjeta ya descuentan estos costes, el impuesto a
+          la compra de cada bolsa (España 0,2 %, Francia 0,4 %, Italia 0,1 %, Reino Unido 0,5 %) y, en euros, el cambio de divisa.
         </p>
         <p className={`plan-note ${book.openRiskPct >= MAX_OPEN_RISK_PCT ? "down-text strong" : "muted"}`}>
           Diario: {book.open.length} {book.open.length === 1 ? "operación abierta" : "operaciones abiertas"}, riesgo abierto {money(book.openRisk, "EUR")} (
@@ -164,7 +179,8 @@ export default function Oportunidades() {
           const r = rate ?? 1;
           const size = positionSize(state.capital * r, state.risk, o.entry, o.stop, Math.max(0, book.cash) * r);
           const costEur = size.cost / r;
-          const fees = tradeFees(costEur, o.currency !== "EUR", costs);
+          const fees = tradeFees(costEur, o.currency !== "EUR", costs, purchaseTaxPct(o.symbol));
+          const notWorth = expectedNetOf(o.expectedPct, costEur, fees) !== null && (expectedNetOf(o.expectedPct, costEur, fees) as number) <= 0;
           const gainNet = afterTax((size.shares * (o.target - o.entry)) / r - fees, costs.taxPct);
           const lossNet = size.maxLoss / r + fees;
           const expectedGross = o.expectedPct === null ? null : (costEur * o.expectedPct) / 100 - fees;
@@ -192,6 +208,7 @@ export default function Oportunidades() {
                   <span className="ticker dark">{o.symbol.replace(".MC", "")}</span>
                   <span className="strong">{o.name}</span>
                   <span className="tag blue">{o.signal.kind}</span>
+                  {notWorth && <span className="tag orange">No compensa con tus costes</span>}
                   {o.earningsSoon && <span className="tag">Resultados en menos de 10 días</span>}
                 </div>
                 <p className="muted">{o.signal.why}</p>

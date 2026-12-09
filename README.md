@@ -48,8 +48,9 @@ repetir peticiones a Yahoo en cada visita.
 
 ## Costes
 
-Las ganancias se muestran en euros al cambio actual y descuentan comisión por orden, cambio de divisa e impuestos.
-Los valores por defecto (1 €, 0,5 % y 19 %) son genéricos y se editan en Oportunidades.
+Las ganancias se muestran en euros al cambio actual y descuentan comisión por orden, cambio de divisa, el impuesto a
+la compra de cada bolsa (España 0,2 %, Francia 0,4 %, Italia 0,1 %, Reino Unido 0,5 %) e impuestos sobre la ganancia.
+Los valores por defecto son los de DEGIRO en España (2 € por orden y 0,25 % de cambio) y se editan en Oportunidades.
 
 ## Limitaciones
 
