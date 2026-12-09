@@ -210,7 +210,14 @@ function dailySeries(bars: Bar[]) {
  * stop a 2 ATR, objetivo a 4 ATR y salida al cierre si pasan 40 sesiones sin tocar ninguno.
  * `isBull` indica, para una fecha, si la bolsa mundial estaba en tendencia alcista.
  */
-export function backtest(bars: Bar[], isBull?: (t: number) => boolean | null): Trade[] {
+export function backtest(
+  bars: Bar[],
+  isBull?: (t: number) => boolean | null,
+  opts: { stopAtr?: number; targetAtr?: number; maxHold?: number } = {},
+): Trade[] {
+  const stopAtr = opts.stopAtr ?? STOP_ATR;
+  const targetAtr = opts.targetAtr ?? TARGET_ATR;
+  const maxHold = opts.maxHold ?? MAX_HOLD;
   const trades: Trade[] = [];
   const x = dailySeries(bars);
   let prev: SignalKind | null = null;
@@ -222,9 +229,9 @@ export function backtest(bars: Bar[], isBull?: (t: number) => boolean | null): T
     const a = x.atrS[t];
     const entry = bars[t].close;
     if (!a || !(entry > 0)) continue;
-    const stop = entry - STOP_ATR * a;
-    const target = entry + TARGET_ATR * a;
-    const end = t + MAX_HOLD;
+    const stop = entry - stopAtr * a;
+    const target = entry + targetAtr * a;
+    const end = t + maxHold;
     if (end >= bars.length) break; // sin datos suficientes para saber cómo acabó
     const bull = isBull && bars[t].t !== undefined ? isBull(bars[t].t as number) : null;
     let done = false;
@@ -235,12 +242,12 @@ export function backtest(bars: Bar[], isBull?: (t: number) => boolean | null): T
         break;
       }
       if (bars[d].high >= target) {
-        trades.push({ kind, r: TARGET_ATR / STOP_ATR, days: d - t, won: true, bull });
+        trades.push({ kind, r: targetAtr / stopAtr, days: d - t, won: true, bull });
         done = true;
         break;
       }
     }
-    if (!done) trades.push({ kind, r: (bars[end].close - entry) / (entry - stop), days: MAX_HOLD, won: false, bull });
+    if (!done) trades.push({ kind, r: (bars[end].close - entry) / (entry - stop), days: maxHold, won: false, bull });
   }
   return trades;
 }
