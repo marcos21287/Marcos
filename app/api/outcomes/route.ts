@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { json, validSymbol } from "@/lib/api";
 import { getOutcomes, type OutcomeRequest } from "@/lib/yahoo";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 

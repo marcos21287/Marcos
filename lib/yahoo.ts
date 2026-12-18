@@ -103,8 +103,8 @@ export function getHistory(symbol: string, range: Range): Promise<Point[]> {
 /** Unos cinco años y medio de sesiones diarias: suficiente para incluir la caída de 2022. */
 const HISTORY_DAYS = 2000;
 
-async function fetchDailyBars(symbol: string): Promise<Bar[]> {
-  const res = await yf.chart(symbol, { period1: daysAgo(HISTORY_DAYS), interval: "1d" });
+async function fetchDailyBars(symbol: string, days = HISTORY_DAYS): Promise<Bar[]> {
+  const res = await yf.chart(symbol, { period1: daysAgo(days), interval: "1d" });
   return res.quotes
     .filter((q) => n(q.close) !== null && n(q.high) !== null && n(q.low) !== null)
     .map((q) => ({ t: q.date.getTime(), high: q.high as number, low: q.low as number, close: q.close as number, volume: q.volume ?? 0 }));
@@ -504,6 +504,11 @@ async function marketRegime(): Promise<{ at: (t: number) => boolean | null; now:
 /** Volumen mínimo negociado al día, en la divisa de la acción. */
 const MIN_DAILY_VALUE = 5_000_000;
 const DEEP_LIMIT = 80;
+/** Resultado de la prueba histórica de las señales, que se recalcula como mucho una vez al día. */
+let statsMemo: { at: number; stats: RegimeStats } | null = null;
+const STATS_TTL = 24 * 60 * MIN;
+/** Sesiones suficientes para medias de 200 y la señal de hoy. */
+const SHORT_HISTORY_DAYS = 420;
 const TOP = 10;
 /** Nota mínima para entrar en la lista: si no la alcanza nadie, la lista sale vacía. */
 const MIN_SCORE = 0.75;
@@ -611,15 +616,18 @@ export function getOpportunities(): Promise<Scan> {
       throw new Error("Yahoo Finance no ha respondido para la mayoría de los valores; inténtalo de nuevo en unos minutos");
     }
 
-    // Paso 2: histórico de todos los valores para confirmar la señal de hoy y
-    // medir qué pasó en el pasado al seguir cada señal (stop a 2 ATR, objetivo a 4 ATR).
+    // Paso 2: histórico para confirmar la señal de hoy. La prueba histórica de las señales (cinco años de
+    // todos los valores) es lo más lento, así que se hace como mucho una vez al día; el resto de revisiones
+    // solo descargan algo más de un año de los candidatos.
     const signals: { symbol: string; kind: Signal["kind"]; momentum: number }[] = [];
     const trades: Trade[] = [];
     const isCandidate = new Set(candidates);
-    await pool(quoted, 12, async (sym) => {
+    const memo = statsMemo && Date.now() - statsMemo.at < STATS_TTL ? statsMemo : null;
+    const loopList = memo ? candidates : quoted;
+    await pool(loopList, 12, async (sym) => {
       try {
-        const bars = await fetchDailyBars(sym);
-        trades.push(...backtest(bars, regime.at));
+        const bars = await fetchDailyBars(sym, memo ? SHORT_HISTORY_DAYS : HISTORY_DAYS);
+        if (!memo) trades.push(...backtest(bars, regime.at));
         if (!isCandidate.has(sym)) return;
         const signal = detectSignal(bars);
         const t = technicals(bars);
@@ -647,10 +655,11 @@ export function getOpportunities(): Promise<Scan> {
         failed++;
       }
     });
-    if (failed > quoted.length / 3) {
+    if (failed > loopList.length / 3) {
       throw new Error("Yahoo Finance ha fallado en demasiados valores; inténtalo de nuevo en unos minutos");
     }
-    const stats = summarizeByRegime(trades);
+    const stats = memo ? memo.stats : summarizeByRegime(trades);
+    if (!memo) statsMemo = { at: Date.now(), stats };
     const current = regime.now === null ? stats.all : regime.now ? stats.bull : stats.bear;
     signals.sort((a, b) => SIGNAL_ORDER[a.kind] - SIGNAL_ORDER[b.kind] || b.momentum - a.momentum);
 
